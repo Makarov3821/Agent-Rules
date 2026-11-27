@@ -1,0 +1,18 @@
+{
+  "permission": {
+    "bash": {
+      "rm *": "ask",
+      "git push*": "ask",
+      "sudo *": "ask"
+    },
+    "read": {
+      ".env": "deny",
+      "*/.env": "deny",
+      ".env.*": "deny",
+      "*/.env.*": "deny",
+      "secrets/**": "deny",
+      "*/secrets/**": "deny",
+      "*.pem": "deny"
+    }
+  }
+}

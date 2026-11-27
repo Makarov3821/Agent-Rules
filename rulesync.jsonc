@@ -1,0 +1,7 @@
+{
+  "$schema": "https://github.com/dyoshikawa/rulesync/releases/download/v43.16.0/config-schema.json",
+  "targets": ["codexcli", "kiro-cli", "opencode", "crush", "claudecode"],
+  "features": ["rules"],
+  "global": true,
+  "delete": false
+}

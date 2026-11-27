@@ -1,0 +1,29 @@
+rules:
+  # ⽂件读写全放⾏
+  - capability: fs_read
+    effect: allow
+  - capability: fs_write
+    effect: allow
+  # Shell 命令放⾏，但排除⾼危命令
+  - capability: shell
+    effect: allow
+    exclude:
+      - "rm *"
+      - "git push*"
+      - "sudo *"
+  # MCP ⼯具调⽤全放⾏
+  - capability: mcp
+    effect: allow
+  # ⽹络访问放⾏
+  - capability: web_fetch
+    effect: allow
+  - capability: web_search
+    effect: allow
+  # 密钥⽂件永远禁读（deny 优先级最⾼，不会被上⾯的 allow 覆盖）
+  - capability: fs_read
+    effect: deny
+    match:
+      - "**/.env"
+      - "**/.env.*"
+      - "secrets/**"
+      - "**/*.pem"

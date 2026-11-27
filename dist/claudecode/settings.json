@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "defaultMode": "default",
+    "allow": [
+      "Edit(./**)",
+      "WebFetch",
+      "WebSearch"
+    ],
+    "deny": [
+      "Read(//**/*.pem)",
+      "Read(//**/.env)",
+      "Read(//**/.env.*)",
+      "Read(//**/secrets/**)"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allowed_tools": [
+      "edit",
+      "fetch"
+    ]
+  }
+}

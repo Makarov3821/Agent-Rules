@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/Makarov3821/Agent-Rules",
+  "rulesyncVersion": "43.16.0",
+  "harnesses": [
+    {
+      "id": "codex",
+      "name": "Codex CLI",
+      "versionCommand": "codex --version",
+      "versions": [
+        {
+          "match": "0.172.0",
+          "verification": "cli-load"
+        }
+      ],
+      "restartSession": true,
+      "files": [
+        {
+          "source": "codex/AGENTS.md",
+          "destination": "${CODEX_HOME:-$HOME/.codex}/AGENTS.md",
+          "operation": "replace",
+          "inspect": [
+            "${CODEX_HOME:-$HOME/.codex}/AGENTS.override.md"
+          ],
+          "conflict": "备份并将内容相同的旧 AGENTS.override.md 移出加载路径。旧文件包含独立指令时，先确认如何保留这些指令。",
+          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+        }
+      ],
+      "permissions": {
+        "Native Default": "文件操作、Shell、MCP 和网络沿用现有沙箱、审批、命令规则及项目设置。",
+        "Unsupported": "未分发敏感路径拒绝和高危命令排除；Codex 的命令前缀规则、文件系统权限配置与 Kiro 工具规则使用不同的权限边界。"
+      }
+    },
+    {
+      "id": "kiro",
+      "name": "Kiro CLI",
+      "versionCommand": "kiro-cli --version",
+      "versions": [
+        {
+          "match": "3.5.0",
+          "engine": "V3",
+          "verification": "cli-and-documentation"
+        }
+      ],
+      "restartSession": true,
+      "files": [
+        {
+          "source": "kiro/personal-harness.md",
+          "destination": "${KIRO_HOME:-$HOME/.kiro}/steering/personal-harness.md",
+          "operation": "replace",
+          "inspect": [
+            "${KIRO_HOME:-$HOME/.kiro}/steering/"
+          ],
+          "conflict": "检查旧全局 Steering 是否重复加载公共指令，保留独立内容。",
+          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+        },
+        {
+          "source": "kiro/permissions.yaml",
+          "destination": "${KIRO_HOME:-$HOME/.kiro}/settings/permissions.yaml",
+          "operation": "merge",
+          "fields": [
+            {
+              "path": "/rules",
+              "strategy": "managed-list-entries"
+            }
+          ],
+          "sha256": "8472108da7627317fa5933c305acd7856dd04f52d11f459e5de35bcb48de0e56"
+        }
+      ],
+      "permissions": {
+        "Exact": "原生分发公共规则，保留能力、Shell exclude、文件读取 deny 和 Kiro 优先级。"
+      },
+      "limitations": [
+        "仅支持 V3 引擎。V2 会话使用旧权限模型。",
+        "Kiro 内置保护、组织策略及沙箱仍然生效。Kiro 文件工具拒绝写入自己的 settings 目录。"
+      ]
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "versionCommand": "opencode --version",
+      "versions": [
+        {
+          "match": "1.19.5",
+          "variant": "v1",
+          "verification": "cli-load"
+        },
+        {
+          "match": "2.4.2",
+          "variant": "v2",
+          "verification": "static"
+        }
+      ],
+      "restartSession": true,
+      "files": [
+        {
+          "source": "opencode/AGENTS.md",
+          "destination": "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md",
+          "operation": "replace",
+          "inspect": [
+            "$HOME/.claude/CLAUDE.md",
+            "$OPENCODE_CONFIG_DIR"
+          ],
+          "conflict": "检查自定义指令目录和旧 CLAUDE.md 回退。保留 Claude Code 文件。",
+          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+        },
+        {
+          "source": "opencode/v1/opencode.json",
+          "variant": "v1",
+          "destination": "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json",
+          "alternatives": [
+            "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.jsonc"
+          ],
+          "operation": "merge",
+          "fields": [
+            {
+              "path": "/permission/bash",
+              "strategy": "managed-map-entries"
+            },
+            {
+              "path": "/permission/read",
+              "strategy": "managed-map-entries"
+            }
+          ],
+          "sha256": "3e1efd1b7f887b3ddcb52aae553c51a4086b40aa8a9e31a49ce42eac9195bd3a"
+        },
+        {
+          "source": "opencode/v2/opencode.jsonc",
+          "variant": "v2",
+          "destination": "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.jsonc",
+          "alternatives": [
+            "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.json"
+          ],
+          "operation": "merge",
+          "fields": [
+            {
+              "path": "/permissions",
+              "strategy": "managed-list-entries"
+            },
+            {
+              "path": "/policies",
+              "strategy": "managed-list-entries"
+            }
+          ],
+          "sha256": "13cbe2493dbf35f31ece98cb30a6c284d0c5590fba05fbc078d17ad5ad7f7c7f"
+        }
+      ],
+      "permissions": {
+        "Native Default": "普通文件操作、Shell、MCP、网页工具沿用内置权限；V1 的外部目录询问保留。",
+        "Approximate": "Shell 排除项按命令文本设为 ask，项目或代理可覆盖。V1 读取 deny 可被后置授权覆盖；V2 使用 tool.use policy。目录拒绝匹配任意层级的 secrets 目录。"
+      },
+      "limitations": [
+        "两个版本的权限文件只能选用一份。V2 默认允许外部目录；现有本地权限规则保持原位。",
+        "检查 OPENCODE_CONFIG、OPENCODE_CONFIG_CONTENT、OPENCODE_CONFIG_DIR、V1 的 OPENCODE_PERMISSION、管理配置及代理规则。"
+      ]
+    },
+    {
+      "id": "crush",
+      "name": "Crush",
+      "versionCommand": "crush --version",
+      "versions": [
+        {
+          "match": "0.104.0",
+          "verification": "static"
+        }
+      ],
+      "restartSession": true,
+      "files": [
+        {
+          "source": "crush/CRUSH.md",
+          "destination": "${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/CRUSH.md",
+          "operation": "replace",
+          "inspect": [
+            "${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/../AGENTS.md"
+          ],
+          "conflict": "检查 global-context-path 和通用全局 AGENTS.md 是否影响加载或重复加载。",
+          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+        },
+        {
+          "source": "crush/crush.json",
+          "destination": "${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/crush.json",
+          "operation": "merge",
+          "fields": [
+            {
+              "path": "/permissions/allowed_tools",
+              "strategy": "managed-list-entries"
+            }
+          ],
+          "inspect": [
+            "${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/crushrc"
+          ],
+          "conflict": "已有 crushrc 管理同一权限字段时先确认合并，保留脚本和项目级设置。",
+          "sha256": "d1b69860c0a4c207c89729b8ad83ba049cf9d70a2586b97e5b0fa91bce2c48f1"
+        }
+      ],
+      "permissions": {
+        "Approximate": "支持从文件修改和网页抓取授权生成 edit 与 fetch 工具授权。",
+        "Native Default": "Shell 沿用内置只读命令判定与审批，MCP、搜索与其他文件工具沿用原生行为。",
+        "Unsupported": "工具授权无法按读取路径设置 deny，Shell 不支持等价的宽泛授权加排除。"
+      }
+    },
+    {
+      "id": "claudecode",
+      "name": "Claude Code",
+      "versionCommand": "claude --version",
+      "versions": [
+        {
+          "match": "2.1.332",
+          "verification": "static"
+        }
+      ],
+      "restartSession": true,
+      "files": [
+        {
+          "source": "claudecode/CLAUDE.md",
+          "destination": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md",
+          "operation": "replace",
+          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+        },
+        {
+          "source": "claudecode/settings.json",
+          "destination": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json",
+          "operation": "merge",
+          "fields": [
+            {
+              "path": "/permissions/defaultMode",
+              "strategy": "managed-scalar"
+            },
+            {
+              "path": "/permissions/allow",
+              "strategy": "managed-list-entries"
+            },
+            {
+              "path": "/permissions/deny",
+              "strategy": "managed-list-entries"
+            }
+          ],
+          "sha256": "2ae9885b3562f8f5d8ae387ee0880afc02e230b55a2260da8ee3df1e3e529903"
+        }
+      ],
+      "permissions": {
+        "Exact": "网页工具授权可按公共规则生成。",
+        "Approximate": "起始模式为 Manual。支持当前工作目录的 Edit 自动授权，以及敏感路径的全局 Read 拒绝。目录模式可以匹配任意层级。",
+        "Native Default": "普通只读命令、本地读取、其他 Bash 和 MCP 沿用原生审批及已有项目级权限。"
+      },
+      "limitations": [
+        "用户级 deny 优先于项目 allow。管理策略、启动参数、当前模式和独立 Hook 或 Mod 可能影响生效结果。"
+      ]
+    }
+  ]
+}
