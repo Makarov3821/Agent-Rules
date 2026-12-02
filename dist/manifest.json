@@ -23,7 +23,7 @@
             "${CODEX_HOME:-$HOME/.codex}/AGENTS.override.md"
           ],
           "conflict": "备份并将内容相同的旧 AGENTS.override.md 移出加载路径。旧文件包含独立指令时，先确认如何保留这些指令。",
-          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+          "sha256": "85d21a326ef28d528403eae59f0381497e63971186bc3bdd0cf77c12642c4638"
         }
       ],
       "permissions": {
@@ -52,7 +52,7 @@
             "${KIRO_HOME:-$HOME/.kiro}/steering/"
           ],
           "conflict": "检查旧全局 Steering 是否重复加载公共指令，保留独立内容。",
-          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+          "sha256": "85d21a326ef28d528403eae59f0381497e63971186bc3bdd0cf77c12642c4638"
         },
         {
           "source": "kiro/permissions.yaml",
@@ -102,7 +102,7 @@
             "$OPENCODE_CONFIG_DIR"
           ],
           "conflict": "检查自定义指令目录和旧 CLAUDE.md 回退。保留 Claude Code 文件。",
-          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+          "sha256": "85d21a326ef28d528403eae59f0381497e63971186bc3bdd0cf77c12642c4638"
         },
         {
           "source": "opencode/v1/opencode.json",
@@ -174,7 +174,7 @@
             "${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/../AGENTS.md"
           ],
           "conflict": "检查 global-context-path 和通用全局 AGENTS.md 是否影响加载或重复加载。",
-          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+          "sha256": "85d21a326ef28d528403eae59f0381497e63971186bc3bdd0cf77c12642c4638"
         },
         {
           "source": "crush/crush.json",
@@ -215,7 +215,7 @@
           "source": "claudecode/CLAUDE.md",
           "destination": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md",
           "operation": "replace",
-          "sha256": "8df61886adecd800c776980968b2c0e45172f06f500147e3c4e7a06444774cea"
+          "sha256": "85d21a326ef28d528403eae59f0381497e63971186bc3bdd0cf77c12642c4638"
         },
         {
           "source": "claudecode/settings.json",
