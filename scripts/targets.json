@@ -11,7 +11,7 @@
         "destination": "${CODEX_HOME:-$HOME/.codex}/AGENTS.md",
         "operation": "replace",
         "inspect": ["${CODEX_HOME:-$HOME/.codex}/AGENTS.override.md"],
-        "conflict": "备份并将内容相同的旧 AGENTS.override.md 移出加载路径。旧文件包含独立指令时，先确认如何保留这些指令。"
+        "conflict": "全局 AGENTS.override.md 的加载优先级更高，按 README 的 Codex 安装说明处理。"
       }
     ],
     "permissions": {

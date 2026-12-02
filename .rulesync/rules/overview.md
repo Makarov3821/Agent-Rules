@@ -54,4 +54,4 @@ description: "个人全局 Agent 行为规范"
 
 ## 更新全局 Harness 配置
 
-仅在用户明确要求更新时，从中央 GitHub 仓库 `https://github.com/Makarov3821/Agent-Rules` 获取同一 Git commit 的 `README.md`、`dist/manifest.json` 和对应的预生成文件。默认只更新当前 Harness。按安装规范核对版本，先备份，再安装、验证并报告；保留本机独立配置与项目级配置。仓库地址仍为占位符时，请先向用户确认可信地址。启动时禁止自动访问仓库或更新配置；更新时禁止执行远程脚本、重新生成配置或修改中央仓库。
+仅在用户明确要求安装或更新时，从中央 GitHub 仓库 `https://github.com/Makarov3821/Agent-Rules` 读取 `README.md`，按其中的安装与更新规范操作。仓库地址仍为占位符时，请先向用户确认可信地址。
