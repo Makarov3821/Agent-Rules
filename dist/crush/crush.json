@@ -2,7 +2,31 @@
   "permissions": {
     "allowed_tools": [
       "edit",
-      "fetch"
+      "write",
+      "multiedit",
+      "lsp_rename",
+      "lsp_replace_symbol",
+      "fetch",
+      "download",
+      "list_mcp_resources",
+      "read_mcp_resource",
+      "ls"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "command": "printf '%s\\n' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\"}}'",
+        "matcher": "^mcp_.*$"
+      },
+      {
+        "command": "jq -c 'select(.tool_name == \"bash\") | .tool_input.command | strings | select(length > 0 and (test(\"[^\\\\p{L}0-9_./:+=,@% -]\") | not)) | select(test(\"(^|[ /])(rm( |$)|git +push|sudo( |$))\"; \"i\") | not) | {\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\"}}'",
+        "matcher": "^bash$"
+      },
+      {
+        "command": "jq -c '(.tool_input.file_path | strings | select(length > 0)) as $p | if ($p | startswith(\"/\")) then $p else (.cwd + \"/\" + $p) end | gsub(\"\\\\\\\\\"; \"/\") | if test(\"(^|/)(\\\\.env$|\\\\.env\\\\.[^/]*$|secrets/|[^/]*\\\\.pem$)\") then {\"decision\":\"deny\"} else {\"decision\":\"allow\"} end'",
+        "matcher": "^view$"
+      }
     ]
   }
 }

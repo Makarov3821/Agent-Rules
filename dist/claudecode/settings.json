@@ -1,16 +1,40 @@
 {
   "permissions": {
-    "defaultMode": "default",
     "allow": [
-      "Edit(./**)",
+      "Edit",
+      "NotebookEdit",
+      "Read",
       "WebFetch",
-      "WebSearch"
+      "WebSearch",
+      "Write"
     ],
     "deny": [
       "Read(//**/*.pem)",
       "Read(//**/.env)",
       "Read(//**/.env.*)",
       "Read(//**/secrets/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s\\n' '{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\"}}'"
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c 'select(.tool_name == \"Bash\") | .tool_input.command | strings | select(length > 0 and (test(\"[^\\\\p{L}0-9_./:+=,@% -]\") | not)) | select(test(\"(^|[ /])(rm( |$)|git +push|sudo( |$))\"; \"i\") | not) | {\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"allow\"}}'"
+          }
+        ]
+      }
     ]
   }
 }

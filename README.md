@@ -8,7 +8,7 @@
 
 > 请读 GitHub 仓库 `Makarov3821/Agent-Rules` 的 README.md，按其中的规范安装或更新当前 Harness。
 
-需要一次处理全部配置时，把“当前 Harness”改为“本机所有已安装的 Harness”。需要固定到某次发布时，在请求中附上完整 commit SHA。
+需要一次处理全部配置时，把“当前 Harness”改为“本机所有已安装的 Harness”。使用多个 Codex 账号时，可以在请求中[列出各自的 Codex 家目录](#多个-codex-家目录)。需要固定到某次发布时，在请求中附上完整 commit SHA。
 
 ## Source → Build → Distribution
 
@@ -23,7 +23,7 @@
 
 ## 主控机器构建与发布
 
-主控机器使用 Linux、macOS 或 WSL，需要 Bash、Git、Python 3.9 或更新版本、PyYAML，以及 Rulesync **43.16.0**。可以使用已安装的独立可执行文件。若 Rulesync 位于交互式 Shell 的专用路径，可设置 `RULESYNC` 为可执行文件的绝对路径。
+主控机器使用 Linux、macOS 或 WSL，需要 Bash、Git、Python 3.9 或更新版本、PyYAML、jq 和 Rulesync **43.16.0**。可以使用已安装的独立可执行文件。若 Rulesync 位于交互式 Shell 的专用路径，可设置 `RULESYNC` 为可执行文件的绝对路径。
 
 ```bash
 ./scripts/build.sh
@@ -32,7 +32,7 @@
 
 构建从 `origin` 或唯一的 Git remote 获取中央仓库地址，并写入五份分发指令和 manifest。支持无凭证的 GitHub HTTPS、SSH 和 SCP 格式。公共指令中的地址可填写实际仓库，也可使用 `https://github.com/OWNER/REPOSITORY`。填写实际地址后，构建会检查它与 Git remote 是否指向同一仓库。没有 remote 时使用公共指令中的地址。发布前核对 manifest 的 `repository` 字段。
 
-每次构建在仓库内已忽略的 `work/` 创建独立的 HOME、XDG 目录和临时目录。构建验证生成的权限字段，记录文件哈希，并更新完整的 `dist/`。验证命令重新生成并逐文件比较内容，退出状态可以用于发布前检查。构建和验证均在主控机器运行。 [Rulesync 全局模式](https://rulesync.dyoshikawa.com/guide/global-mode.html)
+每次构建在仓库内已忽略的 `work/` 创建独立的 HOME、XDG 目录和临时目录。构建逐字节核对五份公共指令正文，验证权限字段，记录文件哈希，并更新完整的 `dist/`。验证命令重新生成并逐文件比较内容，使用 Rulesync、sh 和 jq 测试 Hook 的授权、排除、敏感路径拒绝及删除规则后的生成结果。测试将命令文本作为 JSON 数据传入 Hook。 [Rulesync 全局模式](https://rulesync.dyoshikawa.com/guide/global-mode.html)
 
 发布前检查公共源文件、脚本、README 和生成产物，确认没有凭证、会话、私人 MCP 配置和机器专用设置。将源文件与整个 `dist/` 纳入同一 Git commit，再手动推送到自己的 GitHub 仓库。发布稳定版本时可使用 Git tag，消费端仍以 tag 对应的完整 commit SHA 校验安装来源。
 
@@ -44,7 +44,7 @@
 
 1. **确定范围和版本。** 默认只处理当前 Harness。用户要求处理本机全部 Harness 时，检测并依次处理所有已安装的目标。通过 manifest 的 `versions` 核对实际运行版本，其他版本先核对官方配置语义。
 2. **固定发布版本。** 使用用户提供的 commit。用户未指定时，从可信 GitHub 仓库解析 README 链接所指分支或仓库默认分支的完整 commit SHA。从该 commit 读取 README、`dist/manifest.json` 和所选产物，并核对文件的 SHA-256。
-3. **检查本机配置。** 根据实际启动环境和 manifest 定位有效配置。对 `${VAR:-默认值}`，变量为空或未设置时使用默认值。检查路径重定向、符号链接、替代文件、高优先级旧配置和管理设置。保留本机独立配置、现有更严格的权限和所有项目级文件。存在安装路径、版本、权限或合并冲突时，暂停受影响的文件并报告原因，继续处理其他目标。
+3. **检查本机配置。** 根据实际启动环境和 manifest 定位有效配置。对 `${VAR:-默认值}`，变量为空或未设置时使用默认值。manifest 的 `targetSelection.variable` 指定可由请求中的目录覆盖的变量，`multiple: true` 表示可以指定多个目录。对每个已选目录分别展开 `destination` 和 `inspect`。检查路径重定向、符号链接、替代文件、高优先级旧配置和管理设置。保留本机独立配置、现有更严格的权限和所有项目级文件。存在安装路径、版本、权限或合并冲突时，暂停受影响的文件并报告原因，继续处理其他目标。
 4. **备份并安装。** 先准备和校验新内容，再按[同目录备份规则](#同目录备份与恢复)备份会改动的现有文件，按 manifest 和[合并规则](#字段合并)执行安装。初次安装可根据用户明确请求配置本仓库公布的默认权限。备份和安装过程中避免输出本机凭证。
 5. **验证并报告。** 使用对应格式的解析器检查写入结果与实际加载路径。验证成功后按备份规则清理超出的历史副本。报告此次 commit、修改及新建文件、备份位置、重启要求和任何冲突。保留安装报告的 commit，用于下次识别中央规则。按 manifest 开启新会话。
 
@@ -59,13 +59,29 @@
 | `replace` | 完整替换独立指令文件。发现内容不同的现有个人指令时，按安装步骤处理冲突。 |
 | `managed-list-entries` | 用上次安装的同一文件和字段识别旧中央条目，只移除仍相等的旧条目。保留本地条目的内容与顺序，依新产物顺序将中央条目附加到字段末尾。新产物缺少字段时，只进行旧中央条目的移除。 |
 | `managed-map-entries` | 用上次安装的字段识别旧中央键，只移除值未改变的旧键。保留其他键与顺序，然后加入新中央键。如果父级是标量，或同键存在不同值，暂停并核对。保留 OpenCode V1 规则的顺序。 |
-| `managed-scalar` | 目标值缺失、等于上次安装值或已等于新值时写入新值。存在其它本地值时保留并报告冲突。 |
 
 第一次安装没有旧中央产物时，保留现有条目，仅添加缺少的内容。完全相同的条目可去重；仅在来源明确时认定为以后由中央管理。更新时发现旧中央条目被本地修改、匹配项有重复来源、存在难以判定的通配符重叠或会受更高优先级规则影响时，暂停对应权限安装。OpenCode 从 V1 升级到 V2 时，依据上次安装产物清理旧中央字段，保留并逐项核对本地权限。已知中央旧规则仍在而上次产物无法取得时，先恢复来源证据再更新权限。
 
 Kiro 的 `permissions.yaml` 保留其它顶层字段和本地规则，包括 `policies` 和工作区规则。若已有全局 Shell allow 或批准策略会让排除项直接通过，请先核对用户期望。Kiro V3 内置保护会拒绝 Agent 文件工具写入自己的 settings 目录，遇到该限制时报告并在具备授权的其他 Harness 或用户侧完成安装。OpenCode、Crush、Claude Code 的共享配置只合并表列字段，保留模型、认证、代理、MCP、Hook 和其他独立设置。
 
-Codex 仅安装指令。全局非空 `AGENTS.override.md` 会遮盖新文件。确认旧文件只包含本仓库管理的指令后，按同目录备份规则将其改名停用。旧文件包含独立指令时，先确认如何保留这些指令。
+### Crush 和 Claude Code 的 Hook
+
+安装前检查同一 commit 下的 `hooks.PreToolUse`。这些条目会在工具调用时自动运行内联命令，审批 MCP 工具和普通 Shell 命令，Crush 还会检查读取路径。只合并 manifest 管理的完整数组条目，保留本地 Hook。核对已有工具授权、输入改写、禁用 Hook 的设置和组织策略。存在冲突时暂停对应权限文件的合并。安装时不要执行分发文件中的命令。
+
+Hook 使用 POSIX Shell、`printf` 和 `jq`。Crush 可以使用[内置 jq](https://github.com/charmbracelet/crush/blob/v0.104.0/internal/shell/jq.go)，Claude Code 需要运行环境中已有 jq。无法确认对应环境可用时，保留原权限文件，报告缺少的条件，仍可安装指令。无需安装 Rulesync 或同步程序。
+
+升级时保留本机 Claude Code 的 `permissions.defaultMode`。若上次中央配置包含该字段，报告当前生效模式，由用户决定是否恢复原有模式。合并时按旧版本来源清理已移除的中央数组条目。没有来源证据时保留本地内容并报告。
+
+### 多个 Codex 家目录
+
+Codex 启动时从 `CODEX_HOME` 加载全局指令。变量未设置时使用 `~/.codex`。一次更新可以为多个账号安装同一份 `AGENTS.md`。
+
+> 请读 GitHub 仓库 `Makarov3821/Agent-Rules` 的 README.md，更新 Codex 家目录 `~/.codex` 和 `~/.codex-work`。
+
+- 显式指定目录时，只处理列出的目录。接受绝对路径或以 `~/` 开头的路径，解析后去重。需要同时更新默认目录时，把 `~/.codex` 也列入请求。
+- 省略目录时，只处理当前 Codex 启动环境的 `CODEX_HOME`。变量为空或未设置时使用 `~/.codex`。请求更新本机所有 Harness 时，也按此规则决定 Codex 的安装目录。
+- 逐个目录检查、备份、安装和验证 `AGENTS.md`。全局非空 `AGENTS.override.md` 会遮盖同目录的 `AGENTS.md`。确认旧文件只包含本仓库管理的指令后，按同目录备份规则将其改名停用。旧文件包含独立指令时，先确认如何保留这些指令。
+- 按目录报告结果和备份位置，完成后用各账号原有的启动方式开启新会话。
 
 ### 同目录备份与恢复
 
@@ -83,14 +99,14 @@ Codex 仅安装指令。全局非空 `AGENTS.override.md` 会遮盖新文件。�
 
 | Harness | 核对版本 | 全局指令 | 全局权限 |
 | --- | --- | --- | --- |
-| Codex CLI | 0.172.0 | `~/.codex/AGENTS.md` | `~/.codex/config.toml`、`~/.codex/rules/*.rules`，沿用本机设置 |
+| Codex CLI | 0.172.0、0.173.0 | `~/.codex/AGENTS.md` | `~/.codex/config.toml`、`~/.codex/rules/*.rules`，沿用本机设置 |
 | Kiro CLI | 3.5.0，V3 引擎 | `~/.kiro/steering/personal-harness.md` | `~/.kiro/settings/permissions.yaml` 的 `rules` |
 | OpenCode | 1.19.5 | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/opencode.json(c)` 的 `permission` |
 | OpenCode | 2.4.2 | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/opencode.json(c)` 的 `permissions` 和 `policies` |
-| Crush | 0.104.0 | `~/.config/crush/CRUSH.md` | `~/.config/crush/crush.json` 的 `permissions.allowed_tools` |
-| Claude Code | 2.1.332 | `~/.claude/CLAUDE.md` | `~/.claude/settings.json` 的 `permissions.defaultMode`、`allow`、`deny` |
+| Crush | 0.104.0 | `~/.config/crush/CRUSH.md` | `~/.config/crush/crush.json` 的 `permissions.allowed_tools` 和 `hooks.PreToolUse` |
+| Claude Code | 2.1.332 | `~/.claude/CLAUDE.md` | `~/.claude/settings.json` 的 `permissions.allow`、`permissions.deny` 和 `hooks.PreToolUse` |
 
-Codex CLI 和 OpenCode 1.19.5 已使用本机 CLI 在隔离目录验证加载。Kiro CLI 3.5.0 已确认版本，权限和 Steering 使用静态验证，未登录的隔离会话无法验证实际权限判定。OpenCode 2.4.2、Crush 和 Claude Code 使用静态验证。
+Codex CLI 和 OpenCode 1.19.5 已使用本机 CLI 在隔离目录验证加载。Kiro CLI 3.5.0 已确认版本，权限和 Steering 使用静态验证，未登录的隔离会话无法验证实际权限判定。OpenCode 2.4.2、Crush 和 Claude Code 配置使用静态验证。Crush 和 Claude Code 的 Hook 已通过独立 Shell 测试，尚未使用对应 CLI 验证会话行为。
 
 | Harness | 公共和项目级配置的关系 |
 | --- | --- |
@@ -110,8 +126,10 @@ Codex CLI 和 OpenCode 1.19.5 已使用本机 CLI 在隔离目录验证加载。
 | --- | --- | --- |
 | Codex CLI | Native Default / Unsupported | 沿用沙箱、自动审批和现有权限策略。公共敏感路径及 Shell 排除项没有对应产物，避免改动既有权限配置或通过前缀规则授权沙箱外运行。 |
 | Kiro CLI | Exact | 保留 `fs_read`、`fs_write`、`shell`、`mcp`、`web_fetch`、`web_search`。按原文处理三项 `exclude` 与四项路径 deny。Shell 会检查解析后的子命令，内置保护和组织权限优先。 |
-| OpenCode | Native Default / Approximate | 继承普通工作操作的默认权限。对三项命令使用可被项目覆盖的 `ask`，因为未匹配明确规则时普通 Shell 命令默认允许。OpenCode 的 `*` 能跨目录，目录拒绝覆盖任意层级的 `secrets/`，并分别处理根目录与嵌套路径。V1 和 V2 对读取拒绝的覆盖能力见上表。 |
-| Crush | Native Default / Approximate / Unsupported | 预先授权 `edit` 和 `fetch`。Shell 沿用内置只读判断及审批。其他文件工具、搜索和 MCP 沿用本机配置。目标权限粒度无法表达敏感读取路径和 Shell 排除规则。 |
-| Claude Code | Exact / Approximate / Native Default | 预先授权 WebFetch、WebSearch，以及匹配当前工作目录的 Edit。初始模式使用 Manual，保留普通只读命令的原生自动审批，其他 Bash 可由项目授权。文件读取拒绝使用文件系统根目录锚点。MCP 沿用现有审批。 |
+| OpenCode | Native Default / Approximate | V1 在公共读写和 Shell 都允许时放行外部目录，V2 默认允许。普通 Shell 命令默认允许，排除项使用可被项目覆盖的 `ask`。OpenCode 的 `*` 能跨目录，读取拒绝可能匹配更多路径，包含任意层级的 `secrets/`。 |
+| Crush | Native Default / Approximate / Unsupported | 自动授权列举目录、文件修改、符号修改、网页抓取、下载和 MCP 资源。网页搜索沿用原生行为。Hook 检查 `view` 路径，匹配公共敏感模式时拒绝，其他读取按公共授权处理。子代理、路径别名和未触发 Hook 的读取仍可能访问敏感文件。 |
+| Claude Code | Exact / Approximate / Native Default / Unsupported | 按公共规则授权 WebFetch、WebSearch、Read、Edit、Write、NotebookEdit，包含工作目录外路径。Read 拒绝优先，目录模式覆盖任意层级。保留本地审批模式和原生保护。 |
 
-Crush 0.104.0 继续支持 JSON 权限，项目保留了这条可进行字段合并的路径。它在同目录同时存在两种文件时优先使用 `crushrc`。Claude Code 的 `acceptEdits` 会自动批准部分工作目录内的 `rm`，本仓库使用独立 Edit 授权，保留 Shell 的项目授权能力。任何版本的命令规则都应按该版本实际检查的命令文本理解，尤其是别名、包装器及不同 Shell。 [Rulesync 支持矩阵](https://github.com/dyoshikawa/rulesync/blob/v43.16.0/docs/reference/supported-tools.md)
+[Crush](https://github.com/charmbracelet/crush/blob/v0.104.0/docs/hooks/README.md) 和 [Claude Code](https://code.claude.com/docs/en/hooks) 的 PreToolUse 由 Rulesync 生成。公共 MCP 授权覆盖匹配原生名称的所有服务工具，包括以后新增的工具。公共 Shell 授权覆盖直接使用普通参数的单条命令，例如 `go build -o app`。命中公共排除前缀时 Hook 不作决定，项目授权仍可生效。包含引号、重定向、管道、变量、复合语法等内容的命令也交回原生审批。
+
+Hook 按输入文本检查，无法复现 Kiro 对每条子命令的解析。参数中的排除词也可能引发询问。脚本内部操作、别名和包装命令可能绕过文本匹配。所有项目都会获得公共授权，包括执行构建脚本和调用 MCP 服务的能力。原有模式也可能自动批准排除项，例如 Claude Code 的 `acceptEdits` 对部分工作目录内的 `rm`。安装前核对实际生效的配置。

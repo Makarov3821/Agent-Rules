@@ -11,8 +11,16 @@
         {
           "match": "0.172.0",
           "verification": "cli-load"
+        },
+        {
+          "match": "0.173.0",
+          "verification": "cli-load"
         }
       ],
+      "targetSelection": {
+        "variable": "CODEX_HOME",
+        "multiple": true
+      },
       "restartSession": true,
       "files": [
         {
@@ -22,8 +30,8 @@
           "inspect": [
             "${CODEX_HOME:-$HOME/.codex}/AGENTS.override.md"
           ],
-          "conflict": "全局 AGENTS.override.md 的加载优先级更高，按 README 的 Codex 安装说明处理。",
-          "sha256": "2f388696867d39ca7ee71a320813180e463163460728a3c6c3e80865cc977497"
+          "conflict": "逐个目录检查全局 AGENTS.override.md 的加载优先级，按 README 的 Codex 安装说明处理。",
+          "sha256": "c441970def2b5e40ca9d07067abf0e95ff1d252bc868a896e5f7806b566b7d26"
         }
       ],
       "permissions": {
@@ -52,7 +60,7 @@
             "${KIRO_HOME:-$HOME/.kiro}/steering/"
           ],
           "conflict": "检查旧全局 Steering 是否重复加载公共指令，保留独立内容。",
-          "sha256": "2f388696867d39ca7ee71a320813180e463163460728a3c6c3e80865cc977497"
+          "sha256": "c441970def2b5e40ca9d07067abf0e95ff1d252bc868a896e5f7806b566b7d26"
         },
         {
           "source": "kiro/permissions.yaml",
@@ -102,7 +110,7 @@
             "$OPENCODE_CONFIG_DIR"
           ],
           "conflict": "检查自定义指令目录和旧 CLAUDE.md 回退。保留 Claude Code 文件。",
-          "sha256": "2f388696867d39ca7ee71a320813180e463163460728a3c6c3e80865cc977497"
+          "sha256": "c441970def2b5e40ca9d07067abf0e95ff1d252bc868a896e5f7806b566b7d26"
         },
         {
           "source": "opencode/v1/opencode.json",
@@ -118,11 +126,15 @@
               "strategy": "managed-map-entries"
             },
             {
+              "path": "/permission/external_directory",
+              "strategy": "managed-map-entries"
+            },
+            {
               "path": "/permission/read",
               "strategy": "managed-map-entries"
             }
           ],
-          "sha256": "3e1efd1b7f887b3ddcb52aae553c51a4086b40aa8a9e31a49ce42eac9195bd3a"
+          "sha256": "32d4de9d5eb7c68b0bb5d743d63a1fca73befd07d6b9c14d8f5080a3d1360c59"
         },
         {
           "source": "opencode/v2/opencode.jsonc",
@@ -146,7 +158,7 @@
         }
       ],
       "permissions": {
-        "Native Default": "普通文件操作、Shell、MCP、网页工具沿用内置权限；V1 的外部目录询问保留。",
+        "Native Default": "普通文件操作、Shell、MCP、网页工具沿用内置权限。V1 在公共读写和 Shell 授权同时存在时允许外部目录，V2 默认允许。",
         "Approximate": "Shell 排除项按命令文本设为 ask，项目或代理可覆盖。V1 读取 deny 可被后置授权覆盖；V2 使用 tool.use policy。目录拒绝匹配任意层级的 secrets 目录。"
       },
       "limitations": [
@@ -174,7 +186,7 @@
             "${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/../AGENTS.md"
           ],
           "conflict": "检查 global-context-path 和通用全局 AGENTS.md 是否影响加载或重复加载。",
-          "sha256": "2f388696867d39ca7ee71a320813180e463163460728a3c6c3e80865cc977497"
+          "sha256": "c441970def2b5e40ca9d07067abf0e95ff1d252bc868a896e5f7806b566b7d26"
         },
         {
           "source": "crush/crush.json",
@@ -184,19 +196,23 @@
             {
               "path": "/permissions/allowed_tools",
               "strategy": "managed-list-entries"
+            },
+            {
+              "path": "/hooks/PreToolUse",
+              "strategy": "managed-list-entries"
             }
           ],
           "inspect": [
             "${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/crushrc"
           ],
-          "conflict": "已有 crushrc 管理同一权限字段时先确认合并，保留脚本和项目级设置。",
-          "sha256": "d1b69860c0a4c207c89729b8ad83ba049cf9d70a2586b97e5b0fa91bce2c48f1"
+          "conflict": "检查 crushrc、bash 整体授权、blocked_commands、已有 Hook 和输入改写冲突。按 README 检查 jq。",
+          "sha256": "3242e1299d6da4fbce8f47f336e40fdf9afb0464f878dc780a542803c0e7869f"
         }
       ],
       "permissions": {
-        "Approximate": "支持从文件修改和网页抓取授权生成 edit 与 fetch 工具授权。",
-        "Native Default": "Shell 沿用内置只读命令判定与审批，MCP、搜索与其他文件工具沿用原生行为。",
-        "Unsupported": "工具授权无法按读取路径设置 deny，Shell 不支持等价的宽泛授权加排除。"
+        "Approximate": "自动授权文件修改、下载、抓取和 MCP 资源。PreToolUse 检查 view 敏感路径、授权 MCP 工具及排除项之外的简单命令。",
+        "Native Default": "网页搜索、Shell 排除项、复杂命令和未触发 Hook 的调用沿用原生机制。",
+        "Unsupported": "Hook 无法覆盖所有子代理及路径别名，无法复制 Kiro 子命令解析。"
       }
     },
     {
@@ -215,7 +231,7 @@
           "source": "claudecode/CLAUDE.md",
           "destination": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md",
           "operation": "replace",
-          "sha256": "2f388696867d39ca7ee71a320813180e463163460728a3c6c3e80865cc977497"
+          "sha256": "c441970def2b5e40ca9d07067abf0e95ff1d252bc868a896e5f7806b566b7d26"
         },
         {
           "source": "claudecode/settings.json",
@@ -223,8 +239,8 @@
           "operation": "merge",
           "fields": [
             {
-              "path": "/permissions/defaultMode",
-              "strategy": "managed-scalar"
+              "path": "/hooks/PreToolUse",
+              "strategy": "managed-list-entries"
             },
             {
               "path": "/permissions/allow",
@@ -235,13 +251,15 @@
               "strategy": "managed-list-entries"
             }
           ],
-          "sha256": "2ae9885b3562f8f5d8ae387ee0880afc02e230b55a2260da8ee3df1e3e529903"
+          "conflict": "保留本地 defaultMode，核对现有模式及 Hook、输入改写和自动授权冲突。按 README 检查 jq。",
+          "sha256": "3d28865dd6d7e6f1cd148232f3dd34b708154c8f22cf8213a912ce0c25dabdb2"
         }
       ],
       "permissions": {
         "Exact": "网页工具授权可按公共规则生成。",
-        "Approximate": "起始模式为 Manual。支持当前工作目录的 Edit 自动授权，以及敏感路径的全局 Read 拒绝。目录模式可以匹配任意层级。",
-        "Native Default": "普通只读命令、本地读取、其他 Bash 和 MCP 沿用原生审批及已有项目级权限。"
+        "Approximate": "按工具授权读写，拒绝敏感路径读取。PreToolUse 授权 MCP 工具及排除项之外的简单命令。",
+        "Native Default": "保留本机审批模式。Shell 排除项和复杂命令交给本机及项目权限。",
+        "Unsupported": "Hook 无法复制 Kiro 子命令解析。"
       },
       "limitations": [
         "用户级 deny 优先于项目 allow。管理策略、启动参数、当前模式和独立 Hook 或 Mod 可能影响生效结果。"

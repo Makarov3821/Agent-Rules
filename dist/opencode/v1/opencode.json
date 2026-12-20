@@ -13,6 +13,9 @@
       "secrets/**": "deny",
       "*/secrets/**": "deny",
       "*.pem": "deny"
+    },
+    "external_directory": {
+      "*": "allow"
     }
   }
 }

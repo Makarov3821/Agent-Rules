@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -118,12 +119,55 @@ def generate(binary, stage, source, *options):
     return home
 
 
-def permissions(binary, stage, target, canonical, output):
+def permissions(binary, stage, target, canonical, output, hooks=None):
     source = stage / "source"
     write_json(source / "permissions.jsonc", canonical)
-    home = generate(binary, stage, source, "--targets", target, "--features", "permissions")
+    if hooks:
+        write_json(source / "hooks.json", {"hooks": {"preToolUse": hooks}})
+    home = generate(binary, stage, source, "--targets", target, "--features",
+                    "permissions,hooks" if hooks else "permissions")
     result = home / output
-    return json.loads(result.read_text(encoding="utf-8")) if result.is_file() else {}
+    data = json.loads(result.read_text(encoding="utf-8")) if result.is_file() else {}
+    expected = hooks or []
+    if target == "claudecode":
+        expected = [{"matcher": h["matcher"], "hooks": [{"type": "command", "command": h["command"]}]}
+                    for h in expected]
+    require(data.get("hooks", {}) == ({"PreToolUse": expected} if expected else {}),
+            f"{target} PreToolUse 生成结果不匹配。")
+    return data
+
+
+def permission_hooks(target, allowed, excluded, denied):
+    crush = target == "crush"
+    hooks = []
+    allow = json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow"}})
+    if "mcp" in allowed:
+        hooks.append({"matcher": "^mcp_.*$" if crush else "^mcp__.*$",
+                      "command": "printf '%s\\n' " + shlex.quote(allow)})
+    if "shell" in allowed:
+        # 只对字面命令作出授权决定。复合语法交给原生审批，避免遗漏子命令。
+        patterns = []
+        for prefix in excluded:
+            words = prefix[:-1].split()
+            patterns.append(" +".join(words) + ("( |$)" if prefix.endswith(" *") else ""))
+        excluded_re = "(^|[ /])(" + "|".join(patterns) + ")"
+        tool = "bash" if crush else "Bash"
+        query = (f'select(.tool_name == "{tool}") | .tool_input.command | strings | '
+                 r'select(length > 0 and (test("[^\\p{L}0-9_./:+=,@% -]") | not)) | '
+                 f'select(test({json.dumps(excluded_re)}; "i") | not) | {allow}')
+        hooks.append({"matcher": f"^{tool}$", "command": "jq -c " + shlex.quote(query)})
+    if crush and denied:
+        paths = []
+        for pattern in denied:
+            name = pattern.removeprefix("**/").removesuffix("/**")
+            paths.append(re.escape(name).replace(r"\*", "[^/]*") + ("/" if pattern.endswith("/**") else "$"))
+        path_re = "(^|/)(" + "|".join(paths) + ")"
+        query = (r'(.tool_input.file_path | strings | select(length > 0)) as $p | '
+                 r'if ($p | startswith("/")) then $p else (.cwd + "/" + $p) end | gsub("\\\\"; "/") | '
+                 f'if test({json.dumps(path_re)}) then {{"decision":"deny"}} '
+                 + ('else {"decision":"allow"}' if "fs_read" in allowed else 'else empty') + ' end')
+        hooks.append({"matcher": "^view$", "command": "jq -c " + shlex.quote(query)})
+    return hooks
 
 
 def generate_permissions(binary, stage, dist):
@@ -140,6 +184,8 @@ def generate_permissions(binary, stage, dist):
             read["*/" + relative] = "deny"
     shell = dict.fromkeys(excluded, "ask")
     v1 = {"bash": shell, "read": read}
+    if {"fs_read", "fs_write", "shell"} <= allowed:
+        v1["external_directory"] = {"*": "allow"}
     expected_v1 = {key: value for key, value in v1.items() if value}
     result = permissions(binary, stage / "open-v1", "opencodev1",
                          {"permission": expected_v1}, ".config/opencode/opencode.jsonc")
@@ -154,39 +200,56 @@ def generate_permissions(binary, stage, dist):
     require(result.get("permissions", []) == expected_v2, "OpenCode 2.x 权限生成结果不匹配。")
     write_json(dist / "opencode/v2/opencode.jsonc", {"permissions": result.get("permissions", []), "policies": policies})
 
-    # Claude 的 acceptEdits 可以自动批准范围内的 rm。使用 Manual 和独立的文件工具授权。
     claude_rules = {}
     claude_allows = []
-    for capability, category, tool in [("web_fetch", "webfetch", "WebFetch"),
+    for capability, category, tool in [("fs_read", "read", "Read"),
+                                       ("fs_write", "edit", "Edit"),
+                                       ("fs_write", "write", "Write"),
+                                       ("fs_write", "notebookedit", "NotebookEdit"),
+                                       ("web_fetch", "webfetch", "WebFetch"),
                                        ("web_search", "websearch", "WebSearch")]:
         if capability in allowed:
             claude_rules[category] = {"*": "allow"}
             claude_allows.append(tool)
-    if "fs_write" in allowed:
-        claude_rules["edit"] = {"./**": "allow"}
-        claude_allows.append("Edit(./**)")
-    if denied:
-        claude_rules["read"] = {f"//{pattern if pattern.startswith('**/') else '**/' + pattern}": "deny"
-                                for pattern in denied}
+    read_denies = [f"//{p if p.startswith('**/') else '**/' + p}" for p in denied]
+    if read_denies:
+        claude_rules.setdefault("read", {}).update(dict.fromkeys(read_denies, "deny"))
     result = permissions(binary, stage / "claude", "claudecode",
-                         {"permission": claude_rules, "claudecode": {"permissions": {"defaultMode": "default"}}},
-                         ".claude/settings.json")
-    claude = result["permissions"]
-    require(claude.get("defaultMode") == "default" and claude.keys() <= {"defaultMode", "allow", "deny"}
+                         {"permission": claude_rules}, ".claude/settings.json",
+                         permission_hooks("claudecode", allowed, excluded, denied))
+    claude = result.get("permissions", {})
+    require(claude.keys() <= {"allow", "deny"}
             and sorted(claude.get("allow", [])) == sorted(claude_allows)
-            and sorted(claude.get("deny", [])) == sorted(f"Read({p})" for p in claude_rules.get("read", {})),
-            "Claude Code 权限生成结果不匹配。")
-    write_json(dist / "claudecode/settings.json", {"permissions": claude})
+            and sorted(claude.get("deny", [])) == sorted(f"Read({p})" for p in read_denies),
+            f"Claude Code 权限生成结果不匹配 {claude}")
+    write_json(dist / "claudecode/settings.json", {k: result[k] for k in ("permissions", "hooks") if k in result})
 
-    crush_rules = {key: {"*": "allow"} for capability, key in [("fs_write", "edit"), ("web_fetch", "webfetch")]
-                   if capability in allowed}
+    generate_crush(binary, stage, dist, allowed, excluded, denied)
+
+
+def generate_crush(binary, stage, dist, allowed, excluded, denied):
+    tools = []
+    if "fs_write" in allowed:
+        tools.extend(["edit", "write", "multiedit", "lsp_rename", "lsp_replace_symbol"])
+    if "web_fetch" in allowed:
+        tools.append("fetch")
+        if "fs_write" in allowed:
+            tools.append("download")
+    if "mcp" in allowed:
+        tools.extend(["list_mcp_resources", "read_mcp_resource"])
+    if "fs_read" in allowed:
+        tools.append("ls")
+        if not denied:
+            tools.append("view")
+    categories = {"fetch": "webfetch", "view": "read"}
+    crush_rules = {categories.get(tool, tool): {"*": "allow"} for tool in tools}
     result = permissions(binary, stage / "crush", "crush",
-                         {"permission": crush_rules}, ".config/crush/crush.json")
+                         {"permission": crush_rules}, ".config/crush/crush.json",
+                         permission_hooks("crush", allowed, excluded, denied))
     crush = result.get("permissions", {})
-    expected_tools = [tool for key, tool in [("edit", "edit"), ("webfetch", "fetch")] if key in crush_rules]
-    require(crush.keys() <= {"allowed_tools"} and sorted(crush.get("allowed_tools", [])) == sorted(expected_tools),
+    require(crush.keys() <= {"allowed_tools"} and sorted(crush.get("allowed_tools", [])) == sorted(tools),
             "Crush 权限生成结果不匹配。")
-    write_json(dist / "crush/crush.json", {"permissions": {"allowed_tools": crush.get("allowed_tools", [])}})
+    write_json(dist / "crush/crush.json", {k: result[k] for k in ("permissions", "hooks") if k in result})
 
 
 def build(binary, stage, dist):
@@ -203,10 +266,16 @@ def build(binary, stage, dist):
     start, end = entry.span(1)
     overview.write_text(body[:start] + repo + body[end:], encoding="utf-8")
     home = generate(binary, stage / "rules", source)
+    contents = overview.read_text(encoding="utf-8")
+    documents = (event for event in yaml.parse(contents) if isinstance(event, yaml.DocumentStartEvent))
+    next(documents)
+    body_bytes = contents[next(documents).end_mark.index:].lstrip("\n").encode("utf-8")
     for target, native in INSTRUCTIONS.items():
         output = dist / target
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(home / native, output)
+        require(body_bytes and output.read_bytes() == body_bytes,
+                f"{target} 与公共指令正文不一致。")
     generate_permissions(binary, stage, dist)
 
     metadata = json.loads((ROOT / "scripts/targets.json").read_text(encoding="utf-8"))
