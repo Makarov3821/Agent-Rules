@@ -119,13 +119,14 @@
           {"path": "/hooks/PreToolUse", "strategy": "managed-list-entries"}
         ],
         "inspect": ["${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/crushrc"],
-        "conflict": "检查 crushrc、bash 整体授权、blocked_commands、已有 Hook 和输入改写冲突。按 README 检查 jq。"
+        "optionalDependencies": [{"command": "shfmt", "testedVersion": "3.8.0", "ifMissing": "native-shell-approval"}],
+        "conflict": "检查 crushrc、bash 整体授权、blocked_commands、已有 Hook 和输入改写冲突。按 README 检查 jq 和 shfmt。"
       }
     ],
     "permissions": {
-      "Approximate": "自动授权文件修改、下载、抓取和 MCP 资源。PreToolUse 检查 view 敏感路径、授权 MCP 工具及排除项之外的简单命令。",
-      "Native Default": "网页搜索、Shell 排除项、复杂命令和未触发 Hook 的调用沿用原生机制。",
-      "Unsupported": "Hook 无法覆盖所有子代理及路径别名，无法复制 Kiro 子命令解析。"
+      "Approximate": "自动授权文件修改、下载、抓取和 MCP 资源。PreToolUse 检查 view 敏感路径、授权 MCP 工具，使用 shfmt 逐条检查管道及复合命令。",
+      "Native Default": "网页搜索、未触发 Hook、缺少 shfmt、命中排除项或无法确认命令时沿用原生机制。",
+      "Unsupported": "Hook 无法覆盖所有子代理、路径别名及运行时动态执行的命令。"
     }
   },
   {
@@ -149,14 +150,15 @@
           {"path": "/permissions/allow", "strategy": "managed-list-entries"},
           {"path": "/permissions/deny", "strategy": "managed-list-entries"}
         ],
-        "conflict": "保留本地 defaultMode，核对现有模式及 Hook、输入改写和自动授权冲突。按 README 检查 jq。"
+        "optionalDependencies": [{"command": "shfmt", "testedVersion": "3.8.0", "ifMissing": "native-shell-approval"}],
+        "conflict": "保留本地 defaultMode，核对现有模式及 Hook、输入改写和自动授权冲突。按 README 检查 jq 和 shfmt。"
       }
     ],
     "permissions": {
       "Exact": "网页工具授权可按公共规则生成。",
-      "Approximate": "按工具授权读写，拒绝敏感路径读取。PreToolUse 授权 MCP 工具及排除项之外的简单命令。",
-      "Native Default": "保留本机审批模式。Shell 排除项和复杂命令交给本机及项目权限。",
-      "Unsupported": "Hook 无法复制 Kiro 子命令解析。"
+      "Approximate": "按工具授权读写，拒绝敏感路径读取。PreToolUse 授权 MCP 工具，使用 shfmt 逐条检查管道及复合命令。",
+      "Native Default": "保留本机审批模式。缺少 shfmt、命中排除项或无法确认命令时交给本机及项目权限。",
+      "Unsupported": "Hook 无法识别所有运行时动态执行的命令。"
     },
     "limitations": ["用户级 deny 优先于项目 allow。管理策略、启动参数、当前模式和独立 Hook 或 Mod 可能影响生效结果。"]
   }

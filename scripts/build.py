@@ -145,17 +145,13 @@ def permission_hooks(target, allowed, excluded, denied):
         hooks.append({"matcher": "^mcp_.*$" if crush else "^mcp__.*$",
                       "command": "printf '%s\\n' " + shlex.quote(allow)})
     if "shell" in allowed:
-        # 只对字面命令作出授权决定。复合语法交给原生审批，避免遗漏子命令。
-        patterns = []
-        for prefix in excluded:
-            words = prefix[:-1].split()
-            patterns.append(" +".join(words) + ("( |$)" if prefix.endswith(" *") else ""))
-        excluded_re = "(^|[ /])(" + "|".join(patterns) + ")"
         tool = "bash" if crush else "Bash"
-        query = (f'select(.tool_name == "{tool}") | .tool_input.command | strings | '
-                 r'select(length > 0 and (test("[^\\p{L}0-9_./:+=,@% -]") | not)) | '
-                 f'select(test({json.dumps(excluded_re)}; "i") | not) | {allow}')
-        hooks.append({"matcher": f"^{tool}$", "command": "jq -c " + shlex.quote(query)})
+        extract = f'select(.tool_name == "{tool}") | .tool_input.command | strings | select(index("\\u0000") == null)'
+        check = " ".join(line.strip() for line in (ROOT / "scripts/shell.jq").read_text(encoding="utf-8").splitlines())
+        query = f"{json.dumps(excluded)} as $excluded | {check} | {allow}"
+        command = ("command -v shfmt >/dev/null || exit 0; "
+                   f"jq -j {shlex.quote(extract)} | shfmt -ln bash --to-json 2>/dev/null | jq -c {shlex.quote(query)}")
+        hooks.append({"matcher": f"^{tool}$", "command": command})
     if crush and denied:
         paths = []
         for pattern in denied:

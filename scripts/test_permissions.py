@@ -10,7 +10,7 @@ import unittest
 import build
 
 
-def decision(hooks, tool, **params):
+def decision(hooks, tool, *, path=None, **params):
     matches = [hook for hook in hooks if re.search(hook["matcher"], tool)]
     if not matches:
         return None
@@ -19,8 +19,9 @@ def decision(hooks, tool, **params):
     event = {"tool_name": tool, "tool_input": params, "cwd": "/project", "hook_event_name": "PreToolUse"}
     with TemporaryDirectory(dir=build.WORK) as home:
         result = subprocess.run(["sh", "-c", command], input=json.dumps(event), cwd=home,
-                                env={"HOME": home, "PATH": os.environ["PATH"], "TMPDIR": home},
-                                capture_output=True, text=True, check=True)
+                                env={"HOME": home, "PATH": path or os.environ["PATH"], "TMPDIR": home},
+                                capture_output=True, text=True)
+        build.require(result.returncode == 0, f"{params} Hook 执行失败 {result.stderr}")
     data = json.loads(result.stdout or "{}")
     return data.get("decision") or data.get("hookSpecificOutput", {}).get("permissionDecision")
 
@@ -43,15 +44,31 @@ class Permissions(unittest.TestCase):
                 result = build.permissions(self.binary, Path(stage), target, {"permission": {}}, path, rules)
             hooks = result["hooks"]["PreToolUse"]
             self.assertEqual(decision(hooks, mcp), "allow")
-            for command in ["make -j8", "pytest tests/中文", "go build -o app", "tool-a check --all"]:
-                self.assertEqual(decision(hooks, tool, command=command), "allow", command)
-            for command in ["rm x", "sudo x", "git push", "git  push origin", "custom check",
-                            "ls && rm x", "ls;sudo x", "ls\ngit push", "ls | rm x", "echo $(rm x)"]:
-                self.assertIsNone(decision(hooks, tool, command=command), command)
+            with TemporaryDirectory(dir=build.WORK) as path:
+                Path(path, "sh").symlink_to(shutil.which("sh"))
+                Path(path, "jq").symlink_to(shutil.which("jq"))
+                self.assertIsNone(decision(hooks, tool, path=path, command="ls | head"))
             if target == "crush":
                 for path in [".env", "src/.env.local", "secrets/key", r"dir\key.pem", "/x/.env"]:
                     self.assertEqual(decision(hooks, "view", file_path=path), "deny", path)
                 self.assertEqual(decision(hooks, "view", file_path="docs/intro.md"), "allow")
+            if not shutil.which("shfmt"):
+                with self.subTest(target=target):
+                    self.skipTest("缺少 shfmt，已验证缺少解析器时交回原生审批。")
+                continue
+            for command in ["make -j8", "pytest tests/中文", "go build -o app", "tool-a check --all",
+                            "pytest -q | head", "pytest -q | sort | head", "ls | sort | head",
+                            "printf 'rm x | sudo' | grep 'rm x' | wc -l > result",
+                            'echo "$HOME" && git status || echo "git push"', "echo $(ls | head)",
+                            "ls; pwd", "ls\npwd", "(ls | sort) | head", "echo rm x"]:
+                self.assertEqual(decision(hooks, tool, command=command), "allow", command)
+            for command in ["rm x", "sudo x", "git push", "git  push origin", "custom check",
+                            "ls && rm x", "ls;sudo x", "ls\ngit push", "ls | rm x", "echo $(rm x)",
+                            "ls | git push | head", "sudo x | head | sort", "ls | sort | custom check",
+                            'ls | g"it" "push"', "cat <(rm x)", 'echo "$(ls | sudo x)"',
+                            "git -C project push", "env rm x", "bash -c 'rm x'", "ls | xargs rm",
+                            "ls | /bin/rm x", "ls | $tool x", "ls |", "echo 'unfinished"]:
+                self.assertIsNone(decision(hooks, tool, command=command), command)
 
     def test_removed_rules(self):
         with TemporaryDirectory(dir=build.WORK) as home:
