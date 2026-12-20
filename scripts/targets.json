@@ -119,7 +119,7 @@
           {"path": "/hooks/PreToolUse", "strategy": "managed-list-entries"}
         ],
         "inspect": ["${CRUSH_GLOBAL_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/crush}/crushrc"],
-        "optionalDependencies": [{"command": "shfmt", "testedVersion": "3.8.0", "ifMissing": "native-shell-approval"}],
+        "optionalDependencies": [{"command": "shfmt", "series": "3.x", "preferredFlag": "--to-json", "fallbackFlag": "--tojson", "ifMissing": "native-shell-approval"}],
         "conflict": "检查 crushrc、bash 整体授权、blocked_commands、已有 Hook 和输入改写冲突。按 README 检查 jq 和 shfmt。"
       }
     ],
@@ -150,7 +150,7 @@
           {"path": "/permissions/allow", "strategy": "managed-list-entries"},
           {"path": "/permissions/deny", "strategy": "managed-list-entries"}
         ],
-        "optionalDependencies": [{"command": "shfmt", "testedVersion": "3.8.0", "ifMissing": "native-shell-approval"}],
+        "optionalDependencies": [{"command": "shfmt", "series": "3.x", "preferredFlag": "--to-json", "fallbackFlag": "--tojson", "ifMissing": "native-shell-approval"}],
         "conflict": "保留本地 defaultMode，核对现有模式及 Hook、输入改写和自动授权冲突。按 README 检查 jq 和 shfmt。"
       }
     ],

@@ -67,7 +67,8 @@ class Permissions(unittest.TestCase):
                             "ls | git push | head", "sudo x | head | sort", "ls | sort | custom check",
                             'ls | g"it" "push"', "cat <(rm x)", 'echo "$(ls | sudo x)"',
                             "git -C project push", "env rm x", "bash -c 'rm x'", "ls | xargs rm",
-                            "ls | /bin/rm x", "ls | $tool x", "ls |", "echo 'unfinished"]:
+                            "ls | /bin/rm x", "ls | $tool x", "ls |", "echo 'unfinished",
+                            "", "# comment", "ls | head; echo 'unfinished"]:
                 self.assertIsNone(decision(hooks, tool, command=command), command)
 
     def test_removed_rules(self):

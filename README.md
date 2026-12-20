@@ -25,7 +25,7 @@
 
 主控机器使用 Linux、macOS 或 WSL，需要 Bash、Git、Python 3.9 或更新版本、PyYAML、jq 和 Rulesync **43.16.0**。可以使用已安装的独立可执行文件。若 Rulesync 位于交互式 Shell 的专用路径，可设置 `RULESYNC` 为可执行文件的绝对路径。
 
-完整测试需要 `shfmt`，已验证 3.8.0。缺少该工具时，验证脚本仍检查原生审批回退，并显示跳过的解析测试。
+完整测试需要 `shfmt`。缺少该工具时，验证脚本仍检查原生审批回退，并显示跳过的解析测试。
 
 ```bash
 ./scripts/build.sh
@@ -72,7 +72,11 @@ Kiro 的 `permissions.yaml` 保留其它顶层字段和本地规则，包括 `po
 
 Hook 使用 POSIX Shell、`printf` 和 `jq`。Crush 可以使用[内置 jq](https://github.com/charmbracelet/crush/blob/v0.104.0/internal/shell/jq.go)，Claude Code 需要运行环境中已有 jq。无法确认对应环境可用时，保留原权限文件，报告缺少的条件，仍可安装指令。无需安装 Rulesync 或同步程序。
 
-Crush 和 Claude Code 的 Shell 自动授权使用可选的 [shfmt](https://github.com/mvdan/sh/blob/v3.8.0/cmd/shfmt/shfmt.1.scd)。在实际启动环境中检查 `command -v shfmt` 和 `shfmt --version`，确认来自可信安装目录。缺少时照常合并配置，报告 Shell 沿用原生审批，其他 Hook 仍可使用。安装配置时不要自动安装依赖。用户需要管道自动授权时，可通过系统软件包管理器安装，例如 Ubuntu 使用 `sudo apt install shfmt`，macOS 使用 `brew install shfmt`。确保 Agent 的 PATH 可以找到它，重新启动会话即可。
+Crush 和 Claude Code 的 Shell 自动授权使用可选的 [shfmt](https://github.com/mvdan/sh/blob/v3.12.0/cmd/shfmt/main.go)。在实际启动环境中检查 `command -v shfmt` 和 `shfmt --version`，确认来自可信安装目录。Hook 按功能兼容 3.x，不设最低版本门槛。每次调用先用空输入探测 `shfmt -ln bash --to-json`，探测失败时使用旧参数 `--tojson`。实际命令只解析一次。缺少工具或功能不兼容时照常合并配置，报告 Shell 沿用原生审批，其他 Hook 仍可使用。
+
+安装配置时不要自动安装依赖。用户需要管道自动授权时，可通过系统软件包管理器安装，例如 Ubuntu 使用 `sudo apt install shfmt`，macOS 使用 `brew install shfmt`。确保 Agent 的 PATH 可以找到它，重新启动会话即可。
+
+两套 Hook 已使用以下 shfmt 版本进行独立测试，覆盖管道、复合命令、排除规则和解析失败的情况。实测版本包括 3.0.0、3.0.2、3.1.2、3.2.4、3.3.1、3.4.3、3.5.1、3.6.0、3.7.0、3.8.0、3.9.0、3.10.0、3.11.0、3.12.0、3.13.0、3.14.1、3.15.0。
 
 升级时保留本机 Claude Code 的 `permissions.defaultMode`。若上次中央配置包含该字段，报告当前生效模式，由用户决定是否恢复原有模式。合并时按旧版本来源清理已移除的中央数组条目。没有来源证据时保留本地内容并报告。
 
@@ -134,6 +138,6 @@ Codex CLI 和 OpenCode 1.19.5 已使用本机 CLI 在隔离目录验证加载。
 | Crush | Native Default / Approximate / Unsupported | 自动授权列举目录、文件修改、符号修改、网页抓取、下载和 MCP 资源。网页搜索沿用原生行为。Hook 检查 `view` 路径，匹配公共敏感模式时拒绝，其他读取按公共授权处理。子代理、路径别名和未触发 Hook 的读取仍可能访问敏感文件。 |
 | Claude Code | Exact / Approximate / Native Default / Unsupported | 按公共规则授权 WebFetch、WebSearch、Read、Edit、Write、NotebookEdit，包含工作目录外路径。Read 拒绝优先，目录模式覆盖任意层级。保留本地审批模式和原生保护。 |
 
-[Crush](https://github.com/charmbracelet/crush/blob/v0.104.0/docs/hooks/README.md) 和 [Claude Code](https://code.claude.com/docs/en/hooks) 的 PreToolUse 由 Rulesync 生成。公共 MCP 授权覆盖匹配原生名称的所有服务工具，包括以后新增的工具。Shell Hook 将命令作为数据输入 `shfmt -ln bash --to-json`，由 [shell.jq](scripts/shell.jq) 检查语法树中的各条命令。管道、逻辑组合、分号、引号、重定向和命令替换均可参与检查。全部通过时才自动授权，例如 `pytest -q | sort | head`。任何一条命中公共排除项时，整条请求交回原生审批，项目授权仍可生效。
+[Crush](https://github.com/charmbracelet/crush/blob/v0.104.0/docs/hooks/README.md) 和 [Claude Code](https://code.claude.com/docs/en/hooks) 的 PreToolUse 由 Rulesync 生成。公共 MCP 授权覆盖匹配原生名称的所有服务工具，包括以后新增的工具。Shell Hook 将命令作为数据交给 shfmt 解析，由 [shell.jq](scripts/shell.jq) 检查语法树中的各条命令。管道、逻辑组合、分号、引号、重定向和命令替换均可参与检查。全部通过时才自动授权，例如 `pytest -q | sort | head`。任何一条命中公共排除项时，整条请求交回原生审批，项目授权仍可生效。
 
 解析失败、动态命令名、无法确认的命令前缀及控制结构交回原生审批。`eval`、`exec`、`command`、`env`、`xargs` 和常见 Shell 解释器调用也交回原生审批，因为参数可能包含另一条待执行命令。Hook 无法检查脚本内部操作、别名和全部包装命令。所有项目都会获得公共授权，包括执行构建脚本和调用 MCP 服务的能力。原有模式也可能自动批准排除项，例如 Claude Code 的 `acceptEdits` 对部分工作目录内的 `rm`。安装前核对实际生效的配置。

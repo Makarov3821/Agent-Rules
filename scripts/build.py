@@ -149,8 +149,11 @@ def permission_hooks(target, allowed, excluded, denied):
         extract = f'select(.tool_name == "{tool}") | .tool_input.command | strings | select(index("\\u0000") == null)'
         check = " ".join(line.strip() for line in (ROOT / "scripts/shell.jq").read_text(encoding="utf-8").splitlines())
         query = f"{json.dumps(excluded)} as $excluded | {check} | {allow}"
+        # 用空输入探测参数，实际命令只解析一次。
         command = ("command -v shfmt >/dev/null || exit 0; "
-                   f"jq -j {shlex.quote(extract)} | shfmt -ln bash --to-json 2>/dev/null | jq -c {shlex.quote(query)}")
+                   "flag=--to-json; shfmt -ln bash --to-json </dev/null >/dev/null 2>&1 || flag=--tojson; "
+                   f'tree=$(jq -j {shlex.quote(extract)} | shfmt -ln bash "$flag" 2>/dev/null) || exit 0; '
+                   f'printf "%s" "$tree" | jq -c {shlex.quote(query)}')
         hooks.append({"matcher": f"^{tool}$", "command": command})
     if crush and denied:
         paths = []

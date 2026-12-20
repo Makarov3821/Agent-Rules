@@ -208,12 +208,14 @@
           "optionalDependencies": [
             {
               "command": "shfmt",
-              "testedVersion": "3.8.0",
+              "series": "3.x",
+              "preferredFlag": "--to-json",
+              "fallbackFlag": "--tojson",
               "ifMissing": "native-shell-approval"
             }
           ],
           "conflict": "检查 crushrc、bash 整体授权、blocked_commands、已有 Hook 和输入改写冲突。按 README 检查 jq 和 shfmt。",
-          "sha256": "0632df8a56c852d9ccdf63433b1dfad4c2c3b036145b7e28eba279a6dd9cd8cb"
+          "sha256": "b4237c20f54eef3bf32fc0777f096fd585919bc19213a4bda737520afaf1decc"
         }
       ],
       "permissions": {
@@ -261,12 +263,14 @@
           "optionalDependencies": [
             {
               "command": "shfmt",
-              "testedVersion": "3.8.0",
+              "series": "3.x",
+              "preferredFlag": "--to-json",
+              "fallbackFlag": "--tojson",
               "ifMissing": "native-shell-approval"
             }
           ],
           "conflict": "保留本地 defaultMode，核对现有模式及 Hook、输入改写和自动授权冲突。按 README 检查 jq 和 shfmt。",
-          "sha256": "3787a916e201742ebeafe1df45de6643c175b2b9e1c53c21d6bd84a31a34f172"
+          "sha256": "28cabaecc17fd23046be6403f124d106659358403adf0f4d44ffb3f8a595d48a"
         }
       ],
       "permissions": {

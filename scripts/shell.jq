@@ -28,7 +28,8 @@ def permitted:
         else ($prefix | startswith($words | join(" ")) | not) end)
     end);
 
-select(.Type == "File") |
+select(type == "object") |
+select((.Type == "File" or (has("Type") | not)) and (.Stmts | type == "array")) |
 [.. | objects | .Cmd? // empty] as $commands |
 select(any($commands[]; .Type == "CallExpr")) |
 select(all($commands[];
